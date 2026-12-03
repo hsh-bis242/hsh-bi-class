@@ -15,6 +15,43 @@
 	<link rel="stylesheet" href="plugin/highlight/monokai.css">
 
 	<link rel="icon" type="image/png" sizes="96x96" href="static/favicon-96x96.png">
+
+	<style>
+		/* Diagramme (HTML/CSS statt ASCII) */
+		.dg { --dg-orange: #dc3c05; --dg-orange-light: #fff3ef; --dg-dark: #2c2c2c; --dg-gray: #5a5a5a;
+			--dg-blue: #2e6da4; --dg-blue-light: #eef4fa; --dg-green: #3a7d44; --dg-green-light: #eef8ef;
+			font-size: 0.72em; line-height: 1.25; margin: 12px 0; }
+		.dg .row > .node, .dg .row > .bar { flex: 1; }
+		.dg .arrows-down > span { flex: 1; text-align: center; }
+		.dg .row { display: flex; align-items: stretch; justify-content: center; gap: 10px; }
+		.dg .col { display: flex; flex-direction: column; justify-content: flex-start; gap: 8px; flex: 1; }
+		.dg .col.wide { flex: 1.6; }
+		.dg .cap { font-size: 0.8em; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
+			color: var(--dg-gray); text-align: center; margin: 0; }
+		.dg .node { background: #fff; border: 2px solid var(--dg-orange); border-radius: 10px; padding: 8px 10px;
+			text-align: center; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.12); }
+		.dg .node b { display: block; }
+		.dg .node small { display: block; color: var(--dg-gray); font-size: 0.82em; }
+		.dg .node.blue { border-color: var(--dg-blue); background: var(--dg-blue-light); }
+		.dg .node.green { border-color: var(--dg-green); background: var(--dg-green-light); }
+		.dg .node.fill { background: var(--dg-orange); color: #fff; }
+		.dg .node.fill small { color: #ffe3d8; }
+		.dg .arrow { display: flex; align-items: center; justify-content: center; color: var(--dg-orange);
+			font-size: 1.6em; font-weight: 700; flex: 0 0 auto; }
+		.dg .arrows-down { display: flex; gap: 10px; color: var(--dg-orange); font-size: 1.4em;
+			font-weight: 700; line-height: 1; margin: 2px 0; }
+		.dg .bar { border-radius: 10px; padding: 9px 12px; text-align: center; color: #fff; background: var(--dg-dark); }
+		.dg .bar small { display: block; font-size: 0.82em; opacity: 0.85; }
+		.dg .bar.blue { background: var(--dg-blue); }
+		.dg .bar.green { background: var(--dg-green); }
+		.dg .zone { border: 2px dashed var(--dg-orange); border-radius: 12px; padding: 8px; background: var(--dg-orange-light); }
+		.dg .tier { border-radius: 8px; padding: 7px 10px; text-align: center; font-weight: 600; color: #fff; }
+		.dg .tier.bronze { background: #b9733a; }
+		.dg .tier.silver { background: #8a8f98; }
+		.dg .tier.gold { background: #c9a227; }
+		.dg .tier small { display: block; font-weight: 400; font-size: 0.82em; }
+		.dg .tier-arrow { text-align: center; color: var(--dg-gray); font-weight: 700; line-height: 1; }
+	</style>
 </head>
 
 <body>
@@ -433,14 +470,16 @@ resource "azurerm_databricks_workspace" "bi" {
 				</section>
 				<section>
 					<h1>Entkopplung von Compute und Storage</h1>
-					<pre><code class="language-plaintext">  BI-Tools        dbt-Jobs        Data Science
-     |               |                |
-[SQL Warehouse] [Spark-Cluster]  [ML-Cluster]   &lt;- unabhängig skalier- und stoppbar
-      \              |               /
-       \-------------+--------------/
-                     |
-   Object Storage (ADLS Gen2 / S3 / Cloud Storage)
-   Parquet / Delta / Iceberg                 &lt;- günstig, dauerhaft, geteilt</code></pre>
+					<div class="dg">
+						<p class="cap">Compute: unabhängig skalier- und stoppbar</p>
+						<div class="row">
+							<div class="node"><b>SQL Warehouse</b><small>BI-Tools, Dashboards</small></div>
+							<div class="node"><b>Spark-Cluster</b><small>dbt-Jobs, ETL</small></div>
+							<div class="node"><b>ML-Cluster</b><small>Data Science</small></div>
+						</div>
+						<div class="arrows-down"><span>&#9660;</span><span>&#9660;</span><span>&#9660;</span></div>
+						<div class="bar"><b>Object Storage</b> (ADLS Gen2 &middot; S3 &middot; Cloud Storage)<small>Parquet &middot; Delta &middot; Iceberg: günstig, dauerhaft, geteilt</small></div>
+					</div>
 					<ul>
 						<li>Mehrere Workloads laufen gleichzeitig, ohne sich zu stören (ETL vs. Dashboard)</li>
 						<li>Compute stoppen spart Kosten, die Daten bleiben erhalten (Auto-Suspend)</li>
@@ -519,8 +558,17 @@ resource "azurerm_databricks_workspace" "bi" {
 						<li>Data Lake: günstiger Object Storage, beliebige Formate; aber keine Transaktionen, Qualität schwer sicherzustellen</li>
 						<li>Data Warehouse: strukturiert, ACID, schnelles SQL; teurer und weniger flexibel bei unstrukturierten Daten</li>
 						<li>Lakehouse: Tabellenformat (Delta Lake, Apache Iceberg) auf Object Storage bringt ACID-Transaktionen, Schema-Evolution und Time Travel; SQL und ML arbeiten auf denselben Daten</li>
-						<li>Medallion-Architektur: Bronze (Rohdaten), Silver (bereinigt, integriert), Gold (Data Marts für Reporting)</li>
 					</ul>
+					<div class="dg">
+						<p class="cap">Medallion-Architektur</p>
+						<div class="row">
+							<div class="tier bronze" style="flex: 1;">Bronze<small>Rohdaten, unverändert</small></div>
+							<div class="arrow">&rarr;</div>
+							<div class="tier silver" style="flex: 1;">Silver<small>bereinigt, integriert</small></div>
+							<div class="arrow">&rarr;</div>
+							<div class="tier gold" style="flex: 1;">Gold<small>Data Marts für Reporting</small></div>
+						</div>
+					</div>
 					<figcaption>Armbrust et al. (2021): Lakehouse: A New Generation of Open Platforms that Unify Data Warehousing and Advanced Analytics. CIDR 2021</figcaption>
 				</section>
 				<section>
@@ -734,10 +782,21 @@ resource "azurerm_databricks_workspace" "bi" {
 				</section>
 				<section>
 					<h1>Beispiel Azure Data Factory</h1>
-					<pre><code class="language-plaintext">Linked Service -&gt; Dataset -&gt; Activity (z. B. Copy) -&gt; Pipeline -&gt; Trigger
-(Verbindung)      (Struktur)  (Arbeitsschritt)         (Ablauf)    (Zeitplan, Event)
-
-        Integration Runtime (IR) = Rechenressource hinter den Activities</code></pre>
+					<div class="dg">
+						<div class="row">
+							<div class="node blue"><b>Linked Service</b><small>Verbindung</small></div>
+							<div class="arrow">&rarr;</div>
+							<div class="node blue"><b>Dataset</b><small>Struktur der Daten</small></div>
+							<div class="arrow">&rarr;</div>
+							<div class="node"><b>Activity</b><small>Arbeitsschritt, z. B. Copy</small></div>
+							<div class="arrow">&rarr;</div>
+							<div class="node"><b>Pipeline</b><small>Ablauf</small></div>
+							<div class="arrow">&larr;</div>
+							<div class="node green"><b>Trigger</b><small>Zeitplan, Event</small></div>
+						</div>
+						<div class="arrows-down"><span>&#9650;</span></div>
+						<div class="bar blue"><b>Integration Runtime (IR)</b><small>Rechenressource hinter den Activities: Azure IR (Cloud) oder Self-hosted IR (On-Premise)</small></div>
+					</div>
 					<ul>
 						<li>Pipelines sind JSON-Definitionen und lassen sich in git versionieren</li>
 						<li>Trigger: Schedule, Tumbling Window, Event</li>
@@ -787,13 +846,50 @@ resource "azurerm_databricks_workspace" "bi" {
 				</section>
 				<section>
 					<h1>Referenzarchitektur Azure mit Databricks</h1>
-					<pre><code class="language-plaintext">Quellen          Ingestion             Lakehouse (ADLS Gen2, Delta)        Serving              BI
-ERP (lokal)  --&gt; Data Factory      --&gt; Bronze -&gt; Silver -&gt; Gold        --&gt; Databricks SQL   --&gt; Power BI
-SaaS, APIs       (Self-hosted IR)      Transformation: dbt, Spark          Warehouse
-Streams      --&gt; Event Hubs            oder Lakeflow
-
-Governance: Unity Catalog / Purview   Sicherheit: Entra ID   Kosten: Budgets, Tags, Auto-Stop
-Infrastruktur: Terraform</code></pre>
+					<div class="dg">
+						<div class="row">
+							<div class="col">
+								<p class="cap">Quellen</p>
+								<div class="node"><b>ERP</b><small>lokal</small></div>
+								<div class="node"><b>SaaS, APIs</b></div>
+								<div class="node"><b>Streams</b><small>IoT, Events</small></div>
+							</div>
+							<div class="arrow">&rarr;</div>
+							<div class="col">
+								<p class="cap">Ingestion</p>
+								<div class="node blue"><b>Data Factory</b><small>Self-hosted IR</small></div>
+								<div class="node blue"><b>Event Hubs</b><small>Streaming</small></div>
+							</div>
+							<div class="arrow">&rarr;</div>
+							<div class="col wide">
+								<p class="cap">Lakehouse (ADLS, Delta)</p>
+								<div class="zone">
+									<div class="tier bronze">Bronze<small>Rohdaten</small></div>
+									<div class="tier-arrow">&#9660;</div>
+									<div class="tier silver">Silver<small>bereinigt, integriert</small></div>
+									<div class="tier-arrow">&#9660;</div>
+									<div class="tier gold">Gold<small>Data Marts</small></div>
+								</div>
+								<div class="node fill"><b>Transformation</b><small>dbt &middot; Spark &middot; Lakeflow</small></div>
+							</div>
+							<div class="arrow">&rarr;</div>
+							<div class="col">
+								<p class="cap">Serving</p>
+								<div class="node green"><b>Databricks SQL</b><small>Warehouse</small></div>
+							</div>
+							<div class="arrow">&rarr;</div>
+							<div class="col">
+								<p class="cap">BI</p>
+								<div class="node green"><b>Power BI</b><small>Berichte, Dashboards</small></div>
+							</div>
+						</div>
+						<div class="row" style="margin-top: 12px;">
+							<div class="bar"><b>Governance</b><small>Unity Catalog &middot; Purview</small></div>
+							<div class="bar"><b>Sicherheit</b><small>Entra ID</small></div>
+							<div class="bar"><b>Kosten</b><small>Budgets &middot; Tags &middot; Auto-Stop</small></div>
+							<div class="bar"><b>Infrastruktur</b><small>Terraform</small></div>
+						</div>
+					</div>
 					<p>Dieselbe Struktur lässt sich auf AWS (S3, Glue, Redshift) und GCP (Cloud Storage, Dataflow, BigQuery) übertragen.</p>
 				</section>
 			</section>
