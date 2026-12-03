@@ -5,7 +5,7 @@
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 
-	<title>Hochschule Hannover - Fakult&auml;t IV - BIS - Business Intelligence - Vorlesung 10 - Cloud Plattformen (1)</title>
+	<title>Hochschule Hannover - Fakult&auml;t IV - BIS - Business Intelligence - Vorlesung 10 - Cloud Plattformen</title>
 
 	<link rel="stylesheet" href="dist/reset.css">
 	<link rel="stylesheet" href="dist/reveal.css">
@@ -22,386 +22,896 @@
 		<div class="slides">
 			<section>
 				<h1>Business Intelligence</h1>
-				<h2>Cloud Plattformen (1)</h2>
+				<h2>Cloud Plattformen</h2>
 			</section>
 			<section>
-				<h1>Was ist cloud computing?</h1>
-				<p>"Cloud computing is a model for enabling ubiquitous, convenient, on-demand network access to a shared
-					pool of configurable computing resources (e.g., networks, servers, storage, applications, and services) that
-					can be rapidly provisioned and released with minimal management effort or service provider interaction.
-					This cloud model is composed of five essential characteristics, three service models, and four deployment
-					models."</p>
-					<figcaption>
-						https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nistspecialpublication800-145.pdf
-					</figcaption>
+				<h1>Lernziele</h1>
+				<p>Vorausgesetzt: ETL/ELT, Star-Schema, OLAP und Reporting sind bekannt. Hier geht es um deren Umsetzung auf Cloud-Plattformen.</p>
+				<ul>
+					<li>Cloud-Modelle auf BI-Dienste abbilden (Service- und Deployment-Modelle)</li>
+					<li>Cloud und On-Premise für BI bewerten: Kosten, Datenschutz, Lock-in</li>
+					<li>Architekturprinzipien von Cloud-Datenplattformen erklären: Entkopplung, MPP, Lakehouse</li>
+					<li>Plattformen einordnen: Databricks, Fabric/Synapse, Snowflake, BigQuery, Redshift</li>
+					<li>Betrieb berücksichtigen: Kosten (FinOps), Sicherheit, Migration</li>
+				</ul>
 			</section>
+
+			<!-- Cloud-Grundlagen -->
 			<section>
 				<section>
-					<h1>Charakteristik - on-demand and self-service</h1>
-					<ul>
-						<li>Interaktion mit Admin oder irgendeiner Person fällt weg keine personelle Abhängigkeiten</li>
-						<li>Eigenständiges bereitstellen einer computing-ressource zu jeder Tageszeit</li>
-						<li>Ermöglicht flexible, spontane und agile Entwicklungsprozesse</li>
-					</ul>
-					<img data-src="./static/V10/on-demand-netflix.jpg" height="280">
+					<h1>Cloud Computing nach NIST</h1>
+					<p>"Cloud computing is a model for enabling ubiquitous, convenient, on-demand network access to a shared
+						pool of configurable computing resources (e.g., networks, servers, storage, applications, and services) that
+						can be rapidly provisioned and released with minimal management effort or service provider interaction."</p>
+					<figcaption>NIST SP 800-145 (2011), https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nistspecialpublication800-145.pdf</figcaption>
+					<p>5 Charakteristika &middot; 3 Servicemodelle &middot; 4 Deployment-Modelle</p>
+				</section>
+				<section style="font-size: 20px">
+					<h1>Charakteristika und ihre Bedeutung für BI</h1>
+					<table>
+						<thead>
+							<tr>
+								<th>Charakteristik</th>
+								<th>Kern</th>
+								<th>Beispiel BI</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td>On-demand self-service</td>
+								<td>Ressourcen per Klick oder API, ohne Kontakt zum Anbieter</td>
+								<td>Databricks-Workspace oder SQL Warehouse in Minuten starten</td>
+							</tr>
+							<tr>
+								<td>Broad network access</td>
+								<td>Zugriff über Standardprotokolle, z. B. Browser</td>
+								<td>Power BI Service und Notebooks laufen im Browser</td>
+							</tr>
+							<tr>
+								<td>Resource pooling</td>
+								<td>Mehrere Kunden teilen Hardware (Multi-Tenant); Standort nur über Region wählbar</td>
+								<td>Region Germany West Central (Frankfurt) für Daten wählen</td>
+							</tr>
+							<tr>
+								<td>Rapid elasticity</td>
+								<td>Schnell hoch- und runterskalieren; theoretisch unbegrenzt, aber die Kosten wachsen mit</td>
+								<td>Cluster für den Monatsabschluss vergrößern, nachts stoppen</td>
+							</tr>
+							<tr>
+								<td>Measured service</td>
+								<td>Verbrauch wird gemessen und abgerechnet</td>
+								<td>Abrechnung in DBU, Credits oder gescannten TB</td>
+							</tr>
+						</tbody>
+					</table>
+				</section>
+				<section style="font-size: 20px">
+					<h1>Service-Modelle mit BI-Beispielen</h1>
+					<table>
+						<thead>
+							<tr>
+								<th>Modell</th>
+								<th>Anbieter betreibt</th>
+								<th>Kunde verantwortet</th>
+								<th>BI-Beispiele</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td>IaaS</td>
+								<td>Hardware, Netzwerk, Virtualisierung</td>
+								<td>Betriebssystem, Datenbank-Software, Patches, Daten</td>
+								<td>SQL Server auf einer Azure-VM, selbst betriebener Spark-Cluster</td>
+							</tr>
+							<tr>
+								<td>PaaS</td>
+								<td>zusätzlich Betriebssystem, Laufzeit, Datenbank-Engine</td>
+								<td>Konfiguration, Datenmodell, Daten</td>
+								<td>Azure SQL Database, Azure Data Factory, Synapse, Databricks</td>
+							</tr>
+							<tr>
+								<td>SaaS</td>
+								<td>zusätzlich die komplette Anwendung</td>
+								<td>Nutzer, Inhalte, Daten</td>
+								<td>Power BI Service, Microsoft Fabric, Looker, Tableau Cloud</td>
+							</tr>
+						</tbody>
+					</table>
+					<p>Weitere Modelle: Database as a Service, Function as a Service (z. B. AWS Lambda, Azure Functions). Die Grenzen verschwimmen: Snowflake und Fabric werden meist als SaaS vermarktet.</p>
+				</section>
+				<section style="font-size: 22px">
+					<h1>Shared Responsibility</h1>
+					<table>
+						<thead>
+							<tr>
+								<th>Ebene</th>
+								<th>IaaS</th>
+								<th>PaaS</th>
+								<th>SaaS</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td>Daten, Identitäten, Berechtigungen</td>
+								<td>Kunde</td>
+								<td>Kunde</td>
+								<td>Kunde</td>
+							</tr>
+							<tr>
+								<td>Anwendung und Konfiguration</td>
+								<td>Kunde</td>
+								<td>Kunde</td>
+								<td>geteilt</td>
+							</tr>
+							<tr>
+								<td>Betriebssystem und Laufzeit</td>
+								<td>Kunde</td>
+								<td>Anbieter</td>
+								<td>Anbieter</td>
+							</tr>
+							<tr>
+								<td>Hardware und Rechenzentrum</td>
+								<td>Anbieter</td>
+								<td>Anbieter</td>
+								<td>Anbieter</td>
+							</tr>
+						</tbody>
+					</table>
+					<p>Für BI zentral: Wer darf welche Daten sehen? Das bleibt in jedem Modell Aufgabe des Kunden.</p>
 				</section>
 				<section>
-					<h1>Charakteristik - broad network access</h1>
+					<h1>Deployment-Modelle</h1>
 					<ul>
-						<li>Sehr flexible Zugangsmöglichkeit um auf die computing-Ressourcen zuzugreifen</li>
-						<li>Alle Funktionalitäten über den Browser oder Apps erreichbar</li>
-						<li>Die Art und Konfiguration des clients Rechners spielt eine untergeordnete Rolle (Smartphone, tablet, iOS, Linux, ...)</li>
+						<li>Private Cloud: exklusiv für eine Organisation (z. B. eigenes Rechenzentrum mit VMware oder OpenStack)</li>
+						<li>Community Cloud: geteilt von Organisationen mit gleichen Anforderungen (z. B. Verwaltung)</li>
+						<li>Public Cloud: für alle nutzbar, z. B. AWS, Azure, Google Cloud</li>
+						<li>Hybrid Cloud: On-Premise und Cloud sind verbunden, z. B. ERP vor Ort, Analytics in der Cloud (Azure Data Factory mit Self-hosted Integration Runtime)</li>
+						<li>Multi-Cloud: Dienste mehrerer Anbieter, z. B. Databricks und Snowflake laufen auf AWS, Azure und GCP</li>
 					</ul>
-					<img data-src="./static/V10/network.jpg" height="280">
-				</section>
-				<section>
-					<h1>Charakteristik - resource pooling</h1>
-					<ul>
-						<li>Die potentiellen Ressourcen eines Nutzers werden mehreren Nutzern zur Verfügung gestellt und sind nicht statisch reserviert</li>
-						<li>Multi-tenant - mehrere Kunden nutzen die gleiche computing Hardware ohne voneinander zu wissen oder sich gegenseitig zu beeinträchtigen</li>
-						<li>Die Ressourcen werden verbrauchsabhängig verteilt</li>
-						<li>Nur begränzten Einfluss auf geo-location der Ressourcen meist nur über Region (North-europe) seltener über Land(Staat) oder Rechenzentrum</li>
-					</ul>
-				</section>
-				<section>
-					<h1>Charakteristik - rapid elasticity</h1>
-					<ul>
-						<li>Beim hoch- oder runterskalieren der Ressourcen gibt es keine negativen Konsequenzen für den Nutzer</li>
-						<li>Theoretisch unbegrenzte Ressourcen - aber auch unbegrenzte Kosten</li>
-						<li>Die Ressourcen werden verbrauchsabhängig verteilt</li>
-					</ul>
-					<img data-src="./static/V10/elastic.jpg" height="280">
-				</section>
-				<section>
-					<h1>Charakteristik - measured service</h1>
-					<ul>
-						<li>Monitoring der Verbräuche und Auslastung, ermöglicht Analyse wieviele Ressourcen benötigt werden um bestimmte tasks zu erfüllen</li>
-						<li>Kosten können verringert werden</li>
-						<li>Transparenz und Planungssicherheit</li>
-					</ul>
-					<img data-src="./static/V10/monitoring.jpg" height="280">
 				</section>
 			</section>
+
+			<!-- Cloud vs. On-Premise -->
 			<section>
-				<section>
-					<h1>Service Models - SASS - Software as a Service</h1>
-					<ul>
-						<li>Anwendungen können in der cloud Infrastruktur genutzt werden</li>
-						<li>Hierbei kommt wieder die Charakteristik "broad network access" zu tragen Zugriff von vielen verschiedenen client-Plattformen</li>
-						<li>Der Nutzer hat keine Kontrolle über die Konfiguration der unterliegenden Komponenten wie z.B. das Betriebssystem, Speichertechnologie, Netzwerk oder Rechenkapazität </li>
-						<li>Azure SQL</li>
-					</ul>
+				<section style="font-size: 20px">
+					<h1>On-Premise vs. Cloud für BI</h1>
+					<table>
+						<thead>
+							<tr>
+								<th>Aspekt</th>
+								<th>On-Premise</th>
+								<th>Cloud</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td>Kosten</td>
+								<td>Investition (CapEx) in Hardware und Lizenzen, gut planbar</td>
+								<td>Verbrauchsabhängig (OpEx), schwankt mit der Nutzung</td>
+							</tr>
+							<tr>
+								<td>Skalierung</td>
+								<td>Kapazität für Spitzenlast vorhalten, Beschaffung dauert</td>
+								<td>In Minuten hoch- oder runterskalieren</td>
+							</tr>
+							<tr>
+								<td>Betrieb</td>
+								<td>Eigenes Team für Updates, Patches, Backup und Hardware</td>
+								<td>Anbieter betreibt die Plattform (je nach Modell), Kunde konfiguriert und überwacht</td>
+							</tr>
+							<tr>
+								<td>Innovation</td>
+								<td>Neue Funktionen nur mit Upgrade-Projekten</td>
+								<td>Laufend neue Funktionen, z. B. KI-Dienste</td>
+							</tr>
+							<tr>
+								<td>Datenhoheit</td>
+								<td>Volle Kontrolle über Standort und Zugriff</td>
+								<td>Geteilte Verantwortung, rechtliche Bewertung nötig</td>
+							</tr>
+							<tr>
+								<td>Datenlokalität</td>
+								<td>Quellsysteme oft lokal, kurze Wege</td>
+								<td>Daten müssen in die Cloud (Bandbreite, Latenz, Egress-Gebühren)</td>
+							</tr>
+						</tbody>
+					</table>
 				</section>
 				<section>
-					<h1>Service Models - IASS - Infrastructure as a Service</h1>
+					<h1>Cloud ist nicht automatisch günstiger</h1>
 					<ul>
-						<li>Dem Nutzer wird eine Basis-Infrastruktur zur Verfügung gestellt - Speicher, Rechenkapazität und Netzwerke</li>
-						<li>Es kann eigenständig ein Betriebssystem und weitere Software installiert werden</li>
-						<li>Erweiterte Konfigurationsmöglichkeiten über z.B. Netzwerkkomponenten können bereitgestellt werden (Firewall, Ports etc.)</li>
-						<li>VM und Container</li>
+						<li>Vorteil bei Lastspitzen (Monatsabschluss, Reporting-Peaks), unsicherem Wachstum und Proof of Concept</li>
+						<li>Dauerhaft hohe, konstante Auslastung kann On-Premise günstiger sein; Reservierungen (Commitments) gleichen das teilweise aus</li>
+						<li>TCO umfasst mehr als Rechenzeit: Speicher, Datentransfer (Egress), Lizenzen (z. B. Power BI), Personal, Schulung, Migration</li>
+						<li>Typische Kostenfallen: Cluster laufen ungenutzt weiter, ineffiziente Abfragen bei Abrechnung pro gescanntem TB, unkontrolliertes Datenwachstum</li>
 					</ul>
+					<p><b>Rechenbeispiel:</b> Dasselbe Warehouse läuft nur werktags 8 h statt 24/7: 8 h &times; 22 Tage = 176 h statt 720 h pro Monat, also ca. 25 % der Compute-Kosten.</p>
 				</section>
 				<section>
-					<h1>Service Models - PASS - Platform as a Service</h1>
+					<h1>Entscheidungshilfe</h1>
+					<h3>Cloud passt gut</h3>
 					<ul>
-						<li>Ordnet sich zwischen SASS und IASS an</li>
-						<li>Nutzer bekommen eine Application vom Anbieter deployed in der cloud Infrastruktur</li>
-						<li>Diese Applikation kann komplett vom Nutzer konfiguriert werden</li>
-						<li>Zusätzlich können auch Konfigurationen für das Betriebssystem und den Speicher vorgenommen werden</li>
-						<li>App Engines</li>
+						<li>Stark schwankende Last, unsicheres Wachstum</li>
+						<li>Kein oder wenig Betriebspersonal, schneller Start gewünscht</li>
+						<li>Neue Workloads wie Machine Learning, Streaming oder KI-Funktionen</li>
+					</ul>
+					<h3>On-Premise oder Hybrid passt gut</h3>
+					<ul>
+						<li>Dauerhaft hohe Auslastung, vorhandenes Rechenzentrum und Know-how</li>
+						<li>Strenge Vorgaben zu Datenhoheit (z. B. Banken, öffentliche Verwaltung)</li>
+						<li>Sensible Daten bleiben lokal, Analytics läuft in der Cloud (Hybrid)</li>
 					</ul>
 				</section>
-				<section>
-					<h1>Service Models - Weitere models</h1>
+				<section style="font-size: 28px">
+					<h1>Datenschutz und Datensouveränität</h1>
 					<ul>
-						<li>Database as a Service</li>
-						<li>Function as a Service</li>
-						<li>Bare Metal as a Service</li>
+						<li>DSGVO: Auftragsverarbeitungsvertrag (Art. 28), Drittlandübermittlung nur mit Rechtsgrundlage</li>
+						<li>Eine EU-Region schützt nicht automatisch vor Zugriff nach US-Recht (CLOUD Act bei US-Anbietern)</li>
+						<li>EU-US Data Privacy Framework: Angemessenheitsbeschluss seit Juli 2023; die Klage Latombe wurde am 03.09.2025 vom EuG abgewiesen, die Berufung beim EuGH ist anhängig (Stand 12/2026)</li>
+						<li>Maßnahmen: EU-Region, Verschlüsselung mit eigenen Schlüsseln (Customer-managed Keys), Pseudonymisierung, EU Data Boundary (Microsoft), europäische oder souveräne Cloud-Angebote</li>
+						<li>Nachweise: Zertifizierungen wie ISO 27001 und BSI C5</li>
 					</ul>
+				</section>
+				<section style="font-size: 20px">
+					<h1>Risiken und Gegenmaßnahmen</h1>
+					<table>
+						<thead>
+							<tr>
+								<th>Risiko</th>
+								<th>Gegenmaßnahme</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td>Vendor-Lock-in durch proprietäre Dienste und SQL-Dialekte</td>
+								<td>Offene Formate (Parquet, Delta, Iceberg), Logik in SQL/dbt, Infrastructure as Code</td>
+							</tr>
+							<tr>
+								<td>Abhängigkeit und Ausfälle beim Anbieter</td>
+								<td>SLA prüfen, Verfügbarkeitszonen oder Regionen nutzen, Backup und Exit-Plan</td>
+							</tr>
+							<tr>
+								<td>Hohe Kosten beim Wechsel (Egress)</td>
+								<td>Datenflüsse planen, Exit-Kosten im TCO berücksichtigen</td>
+							</tr>
+							<tr>
+								<td>Kontrollverlust und Compliance</td>
+								<td>Zertifizierungen, Audit-Logs, Verträge, interne Richtlinien</td>
+							</tr>
+							<tr>
+								<td>Fehlende Kostentransparenz</td>
+								<td>Tags, Budgets, Kostenberichte (FinOps)</td>
+							</tr>
+						</tbody>
+					</table>
+				</section>
+				<section style="font-size: 24px">
+					<h1>Cloud-Markt</h1>
+					<table>
+						<thead>
+							<tr>
+								<th>Anbieter</th>
+								<th>Marktanteil Q3 2026</th>
+								<th>BI-Schwerpunkt</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td>Amazon Web Services</td>
+								<td>26 %</td>
+								<td>Redshift, Glue, S3, QuickSight</td>
+							</tr>
+							<tr>
+								<td>Microsoft Azure</td>
+								<td>19 %</td>
+								<td>Fabric, Synapse, Data Factory, Power BI</td>
+							</tr>
+							<tr>
+								<td>Google Cloud</td>
+								<td>16 %</td>
+								<td>BigQuery, Looker</td>
+							</tr>
+							<tr>
+								<td>Übrige Anbieter</td>
+								<td>39 %</td>
+								<td>u. a. regionale und europäische Anbieter</td>
+							</tr>
+						</tbody>
+					</table>
+					<p>Marktvolumen Q3 2026: ca. 168 Mrd. USD pro Quartal (+55 % zum Vorjahr; IaaS, PaaS und Hosted Private Cloud). Databricks und Snowflake laufen als Plattformen auf allen drei Clouds.</p>
+					<figcaption>Synergy Research Group, 29.10.2026, https://www.srgresearch.com</figcaption>
 				</section>
 			</section>
+
+			<!-- Cloud-native Bausteine -->
 			<section>
-				<section>
-					<h1>Deployment models</h1>
-					<ul>
-						<li>Private cloud - Für eine Organization wird exklusiv Infrastruktur bereitgestellt</li>
-						<li>Community cloud - Mehrere Organisationen mit gleichen Interessen teilen sich die cloud-Infrastruktur</li>
-						<li>Public Cloud - Die cloud Infrastruktur kann von jeder Institution oder natürlichen Person im Rahmen der festgelegten AGB genutzt werden</li>
-						<li>Hybrid Cloud - Zwei oder mehr getrennte cloud Infrastrukturen sind durch angeglichene Standards und Technologien miteinander kompatibel, Daten und Anwendungen können portiert werden</li>
-					</ul>
-				</section>
 				<section>
 					<h1>Infrastructure as Code (IaC)</h1>
 					<ul>
-						<li>Tools: Terraform, Chef, Puppet, ...</li>
-						<li>Speichert die Konfiguration einer Ressource in einer Datei (Versionierung der Konfiguration in git)</li>
-						<li>Eine Ressource kann jederzeit in anderen Account oder Instanz des cloud-providers mit der gleichen Konfiguration erzeugt werden (Produktisierung)</li>
-						<li>Verringert undokumentierte Ad-hoc Konfigurationen einzelner Instanzen einer Ressource</li>
-						<li>Kein navigieren in einer UI nötig</li>
-						<li>Nachteilig ist, dass die Kompatiblität des IaC-providers zu einer Ressource gegeben sein muss, bei Updates und Änderungen von Ressourcen muss auch das IaC tool aktualisiert werden</li>
+						<li>Infrastruktur wird als Code beschrieben und in git versioniert, z. B. Terraform, OpenTofu, Bicep (Azure), CloudFormation (AWS)</li>
+						<li>Umgebungen (Entwicklung, Test, Produktion) lassen sich reproduzierbar und nachvollziehbar erstellen</li>
+						<li>Verhindert undokumentierte Klick-Konfigurationen und erleichtert den Wechsel von Konten oder Regionen</li>
+						<li>BI-Beispiel: Databricks-Workspace, Speicher und Berechtigungen per Terraform bereitstellen</li>
+						<li>Nachteile: Provider muss neue Ressourcen unterstützen; Terraform steht seit 2023 unter der Business Source License (seit 2025 gehört HashiCorp zu IBM); OpenTofu ist der Open-Source-Fork</li>
 					</ul>
 				</section>
 				<section>
-					<h1>Terraform script</h1>
+					<h1>Terraform-Beispiel: Databricks-Workspace in Azure</h1>
 					<pre><code>terraform {
-		required_providers {
-			docker = {
-				source  = "kreuzwerker/docker"
-				version = "~> 3.0.1"
-			}
-		}
-	}
-		provider "docker" {}
-		resource "docker_image" "nginx" {
-			name         = "nginx"
-			keep_locally = false
-		}
-						
-		resource "docker_container" "nginx" {
-			image = docker_image.nginx.image_id
-			name  = "tutorial"
-			ports {
-				internal = 80
-				external = 8000
-			}
-		}</code>
-					</pre>
+  required_providers {
+    azurerm = {
+      source  = "hashicorp/azurerm"
+      version = "~> 4.0"
+    }
+  }
+}
+
+provider "azurerm" {
+  features {}
+  subscription_id = var.subscription_id
+}
+
+resource "azurerm_resource_group" "bi" {
+  name     = "rg-bi-demo"
+  location = "germanywestcentral"
+}
+
+resource "azurerm_databricks_workspace" "bi" {
+  name                = "dbw-bi-demo"
+  resource_group_name = azurerm_resource_group.bi.name
+  location            = azurerm_resource_group.bi.location
+  sku                 = "premium"
+}</code></pre>
+				</section>
+				<section>
+					<h1>Container und Kubernetes</h1>
+					<img data-src="static/V10/docker.png" alt="Container im Vergleich zu virtuellen Maschinen" height="230">
+					<ul>
+						<li>Container verpacken Code und Abhängigkeiten und teilen sich den Betriebssystem-Kern; leichter und schneller als VMs (Docker-Image &rarr; Container, Registry)</li>
+						<li>BI-Nutzen: reproduzierbare Umgebungen für dbt, Python und Orchestrierung, lauffähig in CI/CD</li>
+						<li>Kubernetes orchestriert Container (Skalierung, Neustart, Updates); als Dienst: AKS, EKS, GKE; z. B. für Airflow oder Spark</li>
+					</ul>
+					<figcaption>https://www.opc-router.de/was-ist-docker/</figcaption>
+				</section>
+				<section>
+					<h1>Microservices</h1>
+					<img data-src="static/V10/monolith_app.png" alt="Monolith" height="240">
+					<img data-src="static/V10/microservice_picture.png" alt="Microservices" height="240">
+					<ul>
+						<li>Statt eines Monolithen: kleine, unabhängige Dienste, die über APIs (REST) kommunizieren</li>
+						<li>Cloud-Datenplattformen sind so aufgebaut: getrennte Dienste für Ingestion, Speicher, Verarbeitung, Katalog und BI</li>
+						<li>Herausforderungen: verteiltes Logging und Monitoring, Versionierung der Schnittstellen, Automatisierung</li>
+					</ul>
 				</section>
 			</section>
+
+			<!-- BI-Architekturen in der Cloud -->
 			<section>
-			<section>
-				<h1>Microservices</h1>
-				<img data-src="static/V10/microservices.jpg" alt="Image 1" height="280">
-				<p>Unabhängig - Autonom - Dezentral - Lose verbunden</p>
-			</section>
-			<section>
-				<h1>Microservices</h1>
-				<ul>
-					<li>Viele komplexe Anwendungen sind intern monolithisch strukturiert, viele Komponenten die fest verbunden sind</li>
-					<li>Microservices sind alleinstehende Dienste und können unabhängig gewartet und weiterentwickelt werden</li>
-					<li>Interaktion der Microservices mit APIs (REST)</li>
-					<li>Ein Microservices (und der Entwickler) kennt nur die Schnittstelle eines verbunden Microservices und muss nichts über die interne Funktionsweise wissen</li>
-					<li>Organisatorischer Vorteil für Entwicklerteams - beschleunigte Entwicklungszyklen durch weniger Abhängigkeiten</li>
-				</ul>
-			</section>
-			<section>
-				<h1>Microservices - Vorteile</h1>
-				<ul>
-					<li>Verteilte Entwicklung</li>
-					<li>Beständiges System</li>
-					<li>Hohe Skalierbarkeit</li>
-					<li>Ressourceneinsparung</li>
-					<li>Schutz vor Totalausfällen</li>
-					<li>Individuelle Anpassbarkeit</li>
-					<li>Einfacher Zugriff</li>
-				</ul>
-			</section>
-			<section>
-				<h1>Microservices - Herausforderungen</h1>
-				<ul>
-					<li>Migration zu microservices - Anpassung des Entwicklungsprozess</li>
-					<li>Unit-Tests schreiben sollte enforced werden</li>
-					<li>Versionierung - abwärtskompatibel von verschiedenen microservices</li>
-					<li>Deployment - sollte stärker automatisiert und standardisiert werden</li>
-					<li>Protokolle und Logs liegen verteilt</li>
-					<li>Keine zentrale Überwachung</li>
-					<li>Debugging zwischen den services durch Unternehmensstruktur organisatorisch komplexer, dafür aber technisch vereinfacht</li>
-				</ul>
-			</section>
-			<section>
-				<h1>Microservices - monolith - App</h1>
-				<img data-src="static/V10/monolith_app.png" height="520">
-			</section>
-			<section>
-				<h1>Microservices - microservice - App</h1>
-				<img data-src="static/V10/microservice_picture.png" height="520">
-			</section>
-			<section>
-				<h1>Docker Container</h1>
-				<p>"A container is a standard unit of software that packages up code and all its dependencies so the application runs quickly and reliably from one computing environment to another. A Docker container image is a lightweight, standalone, executable package of software that includes everything needed to run an application: code, runtime, system tools, system libraries and settings."</p>
-				<img data-src="static/V10/docker_architecture.png" alt="Image 1" height="300">
-				<figcaption>https://www.docker.com/resources/what-container/</figcaption>
-			</section>
-			<section>
-				<h1>Docker verglichen mit einer virtual machine</h1>
-				<img data-src="static/V10/docker.png" alt="Image 1" height="480">
-				<figcaption>
-					https://www.opc-router.de/was-ist-docker/
-				</figcaption>
-			</section>
-			<section>
-				<h1>Docker wichtige Begriffe</h1>
-				<ul>
-					<li>Dockerfile - Eine Textdatei erstellt mit verschiedenen Befehlen ein Image</li>
-					<li>Image - Ein Speicherabbild eines Containers, portabel, aus einem Image können immer mehrere Container gestartet werden</li>
-					<li>Container - Aktive Instanz eines Images, wird ausgeführt bis die Aufgabe erledigt ist</li>
-					<li>Repository - Satz gleichnamiger Images mit verschiedenen Tags und Versionen</li>
-					<li>Registry - Docker Hub oder Artifactory in dem mehrere Repositories verwaltet werden</li>
-				</ul>
-			</section>
-			<section>
-				<h1>Docker taxonomy</h1>
-				<img data-src="static/V10/docker_tax.png" alt="Image 1" height="480">
-				<figcaption>
-					https://learn.microsoft.com/de-de/dotnet/architecture/microservices/container-docker-introduction/docker-containers-images-registries
-				</figcaption>
-			</section>
-			<section>
-				<h1>Kubernetes</h1>
-				<img data-src="static/V10/kubernetes-features_1.png" alt="Image 1" height="480">
-				<figcaption>
-					https://kubernetes.io/de/
-				</figcaption>
-			</section>
-			<section>
-				<h1>Kubernetes</h1>
-				<img data-src="static/V10/kubernetes_2.png" alt="Image 1" height="480">
-				<figcaption>
-					https://kubernetes.io/de/
-				</figcaption>
-			</section>
-		</section>
-		<section>
-			<section>
-				<h1>Cloud computing kann auch Open Source</h1>
-				<ul>
-					<li>Cloud Foundry - VMWare Entwickler - SaaS-App-Entwicklung</li>
-					<li>WSO2 - Fokus API Management</li>
-					<li>Cloudify - Gute Tools für Monitoring, Dokumentation mit yml-files</li>
-					<li>OpenShift - Kubernetes und für große verteilte Anwendungen</li>
-					<li>Tsuru - Docker PaaS</li>
-					<li>Stackato - Basiert auf cloud foundry PaaS in Docker container</li>
-					<li>Alibaba - Docker - Kubernetes</li>
-				</ul>
-				<figcaption>https://geekflare.com/de/opensource-cloud-platforms/</figcaption>
-			</section>
-			<section>
-				<h1>Apache Software Foundation</h1>
-				<p>"Our mission is to support communities that create and distribute Open Source software at no charge under the Apache License, per our Bylaws. To this end we provide mentoring, virtual collaboration space, and resources for project communities to develop, steward, and incubate Open Source software under our legal umbrella.
-We are strongly committed to our project's independence from any external influences, be they corporate, organizational or otherwise. This allows us to provide a neutral environment for our communities.
-As a Foundation we intentionally do not define a technical strategy: that is determined by our projects. The Foundation's goals center on communities, as opposed to technologies."
-				</p>
-				<figcaption>https://news.apache.org/foundation/entry/the-apache-software-foundation-2018</figcaption>
-				<br>
-				 <a
-				href="https://www.apache.org/index.html#projects-list">Apache-Projektliste</a>		
-			</section>
-		</section>
-		<section>
-			<section style="font-size: 20px">
-				<h1>On-Premise vs. Cloud</h1>
-				<table>
-					<thead>
-						<tr>
-							<th>Eigenschaft</th>
-							<th>On-Premise</th>
-							<th>Cloud</th>
-						</tr>
-					</thead>
-					<tbody>
-						<tr>
-							<td>Kosten</td>
-							<td>Man zahlt einen einmaligen hohen Preis</td>
-							<td>Abo-Modell erzeugt regelmäßige niedrige Kosten</td>
-						</tr>
-						<tr>
-							<td>Bereitstellung</td>
-							<td>Nutzer installieren eigenständig auf der persönlichen Hardware</td>
-							<td>Zugriff über das Internet und Nutzung als SaaS</td>
-						</tr>
-						<tr>
-							<td>Wartung</td>
-							<td>Nutzer müssen Updates selbst installieren, wenn der Hersteller diese herausgibt</td>
-							<td>Updates werden im Hintergrund vom Hersteller selbst aufgespielt</td>
-						</tr>
-						<tr>
-							<td>Skalierbarkeit</td>
-							<td>Eigenverantowrtilichkeit bei Open Source oder Anfrage bei Hersteller zu Erweiterungen der Software</td>
-							<td>Zusätzliche Funktionen lassen sich hinzubuchen wenn diese verfügbar sind</td>
-						</tr>
-						<tr>
-							<td>Hardware</td>
-							<td>Der Nutzer muss die Hardware selbst stellen, ersetzen und sich um Ersatz bei Ausfällen kümmern</td>
-							<td>Jeder Nutzer braucht nur einen funktionierenden Internetzugang, kein Einblick welche exakte Hardware verwendet wird</td>
-						</tr>
-						<tr>
-							<td>Datenschutz</td>
-							<td>Alle Daten bleiben auf dem eigenen PC und eigenem Rechenzentrum und verlassen diesen nur auf Wunsch</td>
-							<td>Der Cloud-Anbieter muss sicherstellen, dass unbefugte Dritte nicht auf die Daten der Nutzer zugreifen können</td>
-						</tr>
-					</tbody>
-				</table>
-			</section>
-			<section>
-				<h1>Entscheidungshilfe Cloud vs. On-Premise</h1>
-				<h3>Cloud Szenario</h3>
-				<ul>
-					<li>Keine Admins und fehlendes IT Personal</li>
-					<li>Junges Unternehmen - das sein Wachstum schlecht einschätzen kann</li>
-					<li>Lösungen und Vorgehen muss erst getestet und evaluiert werden (trial period, Proof of Concept)</li>
-				</ul>
-				<br>
-				<br>
-				<h3>On-Premise Szenario</h3>
-				<ul>
-					<li>Eigenes Rechenzentrum oder Serverräume</li>
-					<li>Admins und IT-Personal verfügbar</li>
-					<li>Komplexe oder schnelle Transaktionsverarbeitung erforderlich ohne Latency (Finanzsektor)</li>
-					<li>Keine externen Abhängigkeiten oder vendor-lock-in erlauben</li>
-				</ul>
-			</section>
-		</section>
-			<section>
-				<h1>Risiken von Cloud computing</h1>
-				<ul>
-					<li>Datensicherheit - erfordert Vertrauen</li>
-					<li>Datenschutz - US-Amerikanische Unternehmen, Serverregion spielt also eine Rolle</li>
-					<li>Vervielfältigung und Verteilung - Kann ohne Kenntnisse geschehen, da nicht transparenz ist wo wer wie welche Daten einsehen kann</li>
-					<li>Transparenz - meist nur Serverregionen konfigurierbar, Einbeziehung von Drittanbieter</li>
-					<li>Compliance und Kontrolle - interne Kontrollmechanismen werden abgegeben oder abgeschafft</li>
-					<li>Abhängigkeit - Erpressbarkeit und Probleme beim Anbieter wirken sich auf das eigene Business aus</li>
-					<li>Profilbildung - Nutzungsdaten werden protokolliert und können missbraucht oder weitergegeben werden</li>
-					<li>Vendor-Lock-in - Kein Wechsel der Anbieter ohne Probleme und hohen Aufwand möglich</li>
-				</ul>
-			</section>
-			<section>
-				<h1>Cloud Umsatz und Verteilung</h1>
-				<img data-src="static/V10/cloudrevenueQ1_2023.png" alt="Image 1" height="480">
-				<figcaption>https://www.statista.com/chart/18819/worldwide-market-share-of-leading-cloud-infrastructure-service-providers/</figcaption>
-			</section>
-			<section>
+				<section style="font-size: 20px">
+					<h1>Vom klassischen DWH zur Cloud-Plattform</h1>
+					<table>
+						<thead>
+							<tr>
+								<th>Aspekt</th>
+								<th>Klassisch (On-Premise)</th>
+								<th>Cloud-Plattform</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td>Kapazität</td>
+								<td>Fest dimensioniert auf die Spitzenlast</td>
+								<td>Elastisch, nach Bedarf</td>
+							</tr>
+							<tr>
+								<td>Speicher und Rechenleistung</td>
+								<td>Gekoppelt im Server oder in der Appliance</td>
+								<td>Entkoppelt: Object Storage plus separates Compute</td>
+							</tr>
+							<tr>
+								<td>Datenhaltung</td>
+								<td>Proprietäres Format der Datenbank</td>
+								<td>Offene Formate (Parquet, Delta, Iceberg) im Object Storage</td>
+							</tr>
+							<tr>
+								<td>Abrechnung</td>
+								<td>Lizenz und Hardware</td>
+								<td>Verbrauch: Compute-Zeit, Speicher, gescannte Daten</td>
+							</tr>
+							<tr>
+								<td>Workloads</td>
+								<td>Überwiegend SQL und Reporting</td>
+								<td>SQL, Streaming, Data Science und KI auf denselben Daten</td>
+							</tr>
+							<tr>
+								<td>Betrieb</td>
+								<td>Tuning, Indizes, Backups selbst</td>
+								<td>Weitgehend verwaltet (Auto-Scaling, Auto-Suspend)</td>
+							</tr>
+						</tbody>
+					</table>
+				</section>
 				<section>
-					<h1>Cloud und AI - Use Cases</h1>
+					<h1>Entkopplung von Compute und Storage</h1>
+					<pre><code class="language-plaintext">  BI-Tools        dbt-Jobs        Data Science
+     |               |                |
+[SQL Warehouse] [Spark-Cluster]  [ML-Cluster]   &lt;- unabhängig skalier- und stoppbar
+      \              |               /
+       \-------------+--------------/
+                     |
+   Object Storage (ADLS Gen2 / S3 / Cloud Storage)
+   Parquet / Delta / Iceberg                 &lt;- günstig, dauerhaft, geteilt</code></pre>
 					<ul>
-						<li>IoT - Lagerbestände, Qualität, Zeitfolge und Lieferketten</li>
-						<li>Chatbots - Beratung, Support und Social Media</li>
-						<li>Business Intelligence - Analytics</li>
-						<li>AI as a service - Vorgefertigte Lösungen</li>
-						<li>Cognitive Cloud - Finanzmärkte und Gesundheitssystem, Komplexe Analysen von Experten</li>
-						<li>Linguistik - Übersetzung, Speech to Text und Text to Speech</li>
+						<li>Mehrere Workloads laufen gleichzeitig, ohne sich zu stören (ETL vs. Dashboard)</li>
+						<li>Compute stoppen spart Kosten, die Daten bleiben erhalten (Auto-Suspend)</li>
+						<li>Beispiele: Databricks SQL Warehouse auf Delta-Tabellen, Snowflake Virtual Warehouses, Synapse-Pool pausieren</li>
+					</ul>
+				</section>
+				<section style="font-size: 22px">
+					<h1>SMP vs. MPP in der Cloud</h1>
+					<table>
+						<thead>
+							<tr>
+								<th></th>
+								<th>SMP</th>
+								<th>MPP</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td>Prinzip</td>
+								<td>Ein Server mit vielen CPUs und gemeinsamem Speicher</td>
+								<td>Viele Knoten mit eigenem Speicher; ein Control-Knoten verteilt die Abfrage</td>
+							</tr>
+							<tr>
+								<td>Skalierung</td>
+								<td>Scale-up: größerer Server, Grenze durch einen Knoten</td>
+								<td>Scale-out: mehr Knoten</td>
+							</tr>
+							<tr>
+								<td>Stärke</td>
+								<td>Viele kleine parallele Abfragen, Schreibzugriffe (OLTP), einfacher Betrieb</td>
+								<td>Große Scans und Aggregationen über viele Millionen Zeilen</td>
+							</tr>
+							<tr>
+								<td>Beispiele</td>
+								<td>Azure SQL Database (PaaS, Hyperscale bis 128 TB)</td>
+								<td>Synapse dedicated SQL pool, Redshift, Snowflake, BigQuery, Databricks</td>
+							</tr>
+						</tbody>
+					</table>
+					<p>Kleine bis mittlere Data Marts (bis wenige TB) funktionieren oft gut auf Azure SQL Database. Synapse dedicated SQL pool führt maximal 128 Abfragen gleichzeitig aus, weitere werden eingereiht.</p>
+				</section>
+				<section style="font-size: 24px">
+					<h1>MPP: Datenverteilung (Beispiel Synapse)</h1>
+					<p>Eine Tabelle wird auf 60 Verteilungen (Distributions) aufgeteilt. Die Wahl der Verteilung beeinflusst die Join-Performance.</p>
+					<table>
+						<thead>
+							<tr>
+								<th>Verteilung</th>
+								<th>Prinzip</th>
+								<th>Typischer Einsatz im Star-Schema</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td>Hash</td>
+								<td>Zeile wandert nach Hash einer Spalte</td>
+								<td>Große Faktentabellen</td>
+							</tr>
+							<tr>
+								<td>Round Robin</td>
+								<td>Gleichmäßig reihum</td>
+								<td>Staging-Tabellen, schnelles Laden</td>
+							</tr>
+							<tr>
+								<td>Replicated</td>
+								<td>Komplette Kopie auf jedem Knoten</td>
+								<td>Kleine Dimensionstabellen</td>
+							</tr>
+						</tbody>
+					</table>
+					<p>Fallstricke: ungleichmäßig verteilte Daten (Skew) und Datenverschiebung zwischen Knoten bei Joins. Databricks, Snowflake und BigQuery übernehmen vieles davon automatisch (Partitionierung, Clustering).</p>
+				</section>
+				<section>
+					<h1>Data Lake, Data Warehouse und Lakehouse</h1>
+					<ul>
+						<li>Data Lake: günstiger Object Storage, beliebige Formate; aber keine Transaktionen, Qualität schwer sicherzustellen</li>
+						<li>Data Warehouse: strukturiert, ACID, schnelles SQL; teurer und weniger flexibel bei unstrukturierten Daten</li>
+						<li>Lakehouse: Tabellenformat (Delta Lake, Apache Iceberg) auf Object Storage bringt ACID-Transaktionen, Schema-Evolution und Time Travel; SQL und ML arbeiten auf denselben Daten</li>
+						<li>Medallion-Architektur: Bronze (Rohdaten), Silver (bereinigt, integriert), Gold (Data Marts für Reporting)</li>
+					</ul>
+					<figcaption>Armbrust et al. (2021): Lakehouse: A New Generation of Open Platforms that Unify Data Warehousing and Advanced Analytics. CIDR 2021</figcaption>
+				</section>
+				<section>
+					<h1>Beispiel Databricks</h1>
+					<ul>
+						<li>Plattform auf AWS, Azure und Google Cloud; Ursprung in Apache Spark</li>
+						<li>Control Plane beim Anbieter, Compute Plane im Kundenkonto oder als Serverless</li>
+						<li>Bausteine: Notebooks, Compute (Cluster, SQL Warehouses), Delta Lake, Unity Catalog (Governance, Berechtigungen, Lineage), Lakeflow (Jobs und Pipelines), AI/BI (Dashboards, Genie)</li>
+						<li>Abrechnung in DBU (Databricks Units); bei klassischem Compute kommen die VM-Kosten des Cloud-Anbieters hinzu</li>
+						<li>Zum Lernen: Databricks Free Edition (ersetzt seit 2025 die Community Edition)</li>
+					</ul>
+					<figcaption>https://docs.databricks.com/aws/en/getting-started/free-edition</figcaption>
+				</section>
+				<section style="font-size: 22px">
+					<h1>Beispiel Microsoft: Synapse und Fabric</h1>
+					<table>
+						<thead>
+							<tr>
+								<th></th>
+								<th>Azure Synapse Analytics</th>
+								<th>Microsoft Fabric</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td>Modell</td>
+								<td>PaaS, einzelne Ressourcen: dedicated SQL pool, serverless SQL, Spark, Pipelines</td>
+								<td>SaaS, integriert: Data Factory, Data Engineering, Warehouse, Real-Time, Power BI</td>
+							</tr>
+							<tr>
+								<td>Speicher</td>
+								<td>ADLS Gen2 bzw. Pool-Speicher</td>
+								<td>OneLake, Delta/Parquet als Standard</td>
+							</tr>
+							<tr>
+								<td>Abrechnung</td>
+								<td>je Ressource</td>
+								<td>gemeinsame Kapazität (F-SKUs)</td>
+							</tr>
+							<tr>
+								<td>Status</td>
+								<td>Unterstützt; kein Abkündigungsdatum bekannt, neue Funktionen erscheinen vor allem in Fabric</td>
+								<td>Strategische Plattform; Migrationsassistent für den dedicated SQL pool</td>
+							</tr>
+						</tbody>
+					</table>
+					<p>Fabric-Besonderheit: Power BI liest Delta-Tabellen aus OneLake direkt (Direct Lake), ohne Kopie.</p>
+				</section>
+				<section style="font-size: 22px">
+					<h1>Weitere Cloud-Datenplattformen</h1>
+					<table>
+						<thead>
+							<tr>
+								<th>Plattform</th>
+								<th>Läuft auf</th>
+								<th>Architektur</th>
+								<th>Abrechnung</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td>Snowflake</td>
+								<td>AWS, Azure, GCP</td>
+								<td>Virtual Warehouses (Compute) auf zentralem Storage</td>
+								<td>Credits (Compute-Zeit) plus Speicher</td>
+							</tr>
+							<tr>
+								<td>Google BigQuery</td>
+								<td>GCP (BigQuery Omni für Daten in AWS und Azure)</td>
+								<td>Serverless, kein Cluster-Sizing</td>
+								<td>Pro gescanntem TB oder reservierte Kapazität (Slots), plus Speicher</td>
+							</tr>
+							<tr>
+								<td>Amazon Redshift</td>
+								<td>AWS</td>
+								<td>Provisionierte Cluster oder Serverless</td>
+								<td>Knotenstunden bzw. RPU-Stunden</td>
+							</tr>
+							<tr>
+								<td>Databricks SQL</td>
+								<td>AWS, Azure, GCP</td>
+								<td>SQL Warehouses auf dem Lakehouse</td>
+								<td>DBU</td>
+							</tr>
+						</tbody>
+					</table>
+					<p>Trend: Warehouse- und Lakehouse-Plattformen nähern sich an; offene Tabellenformate (Iceberg, Delta) werden breiter unterstützt.</p>
+				</section>
+				<section style="font-size: 20px">
+					<h1>Service-Landkarte der Anbieter</h1>
+					<table>
+						<thead>
+							<tr>
+								<th>Schicht</th>
+								<th>AWS</th>
+								<th>Azure</th>
+								<th>Google Cloud</th>
+								<th>Übergreifend</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td>Ingestion, Streaming</td>
+								<td>Glue, DMS, Kinesis</td>
+								<td>Data Factory, Event Hubs</td>
+								<td>Datastream, Pub/Sub, Dataflow</td>
+								<td>Fivetran, Airbyte, Kafka</td>
+							</tr>
+							<tr>
+								<td>Data Lake</td>
+								<td>S3</td>
+								<td>ADLS Gen2, OneLake</td>
+								<td>Cloud Storage</td>
+								<td>Delta Lake, Iceberg</td>
+							</tr>
+							<tr>
+								<td>Verarbeitung</td>
+								<td>EMR, Glue</td>
+								<td>Synapse Spark, Fabric</td>
+								<td>Dataproc</td>
+								<td>Databricks</td>
+							</tr>
+							<tr>
+								<td>Data Warehouse</td>
+								<td>Redshift</td>
+								<td>Synapse, Fabric Warehouse, Azure SQL Database</td>
+								<td>BigQuery</td>
+								<td>Snowflake, Databricks SQL</td>
+							</tr>
+							<tr>
+								<td>BI</td>
+								<td>QuickSight</td>
+								<td>Power BI</td>
+								<td>Looker</td>
+								<td>Tableau</td>
+							</tr>
+						</tbody>
+					</table>
+				</section>
+				<section style="font-size: 22px">
+					<h1>Auswahlkriterien für eine Plattform</h1>
+					<table>
+						<thead>
+							<tr>
+								<th>Kriterium</th>
+								<th>Leitfrage</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td>Workload</td>
+								<td>Reines SQL-BI oder auch Data Science, ML und Streaming?</td>
+							</tr>
+							<tr>
+								<td>Ökosystem und Skills</td>
+								<td>Microsoft-Umfeld (Fabric, Power BI) oder Spark-Know-how (Databricks)?</td>
+							</tr>
+							<tr>
+								<td>Kostenmodell</td>
+								<td>Planbare Kapazität oder Abrechnung pro Abfrage?</td>
+							</tr>
+							<tr>
+								<td>Portabilität</td>
+								<td>Multi-Cloud nötig? Offene Formate verfügbar?</td>
+							</tr>
+							<tr>
+								<td>Governance und Datenschutz</td>
+								<td>Katalog, Berechtigungen, Region und Zertifizierungen vorhanden?</td>
+							</tr>
+						</tbody>
+					</table>
+				</section>
+				<section style="font-size: 22px">
+					<h1>Datenintegration als Cloud-Dienst</h1>
+					<table>
+						<thead>
+							<tr>
+								<th>Dienst</th>
+								<th>Anbieter</th>
+								<th>Einsatz</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td>Azure Data Factory, Fabric Data Factory</td>
+								<td>Microsoft</td>
+								<td>Orchestrierung und Kopieren mit vielen Konnektoren</td>
+							</tr>
+							<tr>
+								<td>AWS Glue</td>
+								<td>Amazon</td>
+								<td>Serverless ETL (Spark) und Data Catalog</td>
+							</tr>
+							<tr>
+								<td>Dataflow, Datastream</td>
+								<td>Google</td>
+								<td>Batch- und Stream-Verarbeitung; CDC-Replikation</td>
+							</tr>
+							<tr>
+								<td>Lakeflow</td>
+								<td>Databricks</td>
+								<td>Ingestion, Pipelines und Jobs im Lakehouse</td>
+							</tr>
+							<tr>
+								<td>Fivetran, Airbyte</td>
+								<td>herstellerneutral</td>
+								<td>Fertige Konnektoren als Managed Service</td>
+							</tr>
+						</tbody>
+					</table>
+				</section>
+				<section>
+					<h1>Beispiel Azure Data Factory</h1>
+					<pre><code class="language-plaintext">Linked Service -&gt; Dataset -&gt; Activity (z. B. Copy) -&gt; Pipeline -&gt; Trigger
+(Verbindung)      (Struktur)  (Arbeitsschritt)         (Ablauf)    (Zeitplan, Event)
+
+        Integration Runtime (IR) = Rechenressource hinter den Activities</code></pre>
+					<ul>
+						<li>Pipelines sind JSON-Definitionen und lassen sich in git versionieren</li>
+						<li>Trigger: Schedule, Tumbling Window, Event</li>
+						<li>Integration Runtime: Azure IR (Cloud) oder Self-hosted IR, um On-Premise-Quellen anzubinden (Hybrid)</li>
+						<li>Abrechnung: Aktivitätsläufe und Datenbewegung (DIU-Stunden)</li>
+						<li>Beispiel: nächtliche Kopie aus dem lokalen ERP in die Bronze-Schicht des Data Lake</li>
 					</ul>
 				</section>
 				<section>
-					<h1>Cloud und AI Synergien</h1>
+					<h1>Transformation direkt in der Plattform (ELT)</h1>
 					<ul>
-						<li>Initiale Kostensenkung</li>
-						<li>Schneller produktiv</li>
-						<li>Toolstack für Automatisierung</li>
-					</ul>
-					<p><img data-src="static/V10/cloud_ai_synergien.jpg" height="180"></p>
-				</section>
-				<section>
-					<h1>Cloud und AI Nachteile</h1>
-					<ul>
-						<li>Datensicherheit und -schutz</li>
-						<li>Netzwerk und Konnektivität</li>
-						<li>Toolstack für Automatisierung</li>
+						<li>Werkzeuge wie dbt erzeugen SQL; die Cloud-Plattform führt es aus (Databricks SQL Warehouse, Snowflake, BigQuery)</li>
+						<li>Das Compute skaliert mit der Last, abgerechnet wird pro Lauf</li>
+						<li>Kostenhebel: inkrementelle Modelle statt Vollladung, passende Materialisierung (View oder Tabelle), passende Warehouse-Größe, Auto-Stop</li>
+						<li>In den Übungen: dbt auf Databricks</li>
 					</ul>
 				</section>
-				<section>
-					<h1>Google Cloud und AI</h1>
-					<a href="https://cloud.google.com/products/ai?hl=de">Google Cloud AI Produkte</a> 
+				<section style="font-size: 22px">
+					<h1>BI-Frontend und semantische Modelle in der Cloud</h1>
+					<table>
+						<thead>
+							<tr>
+								<th>Power BI Modus</th>
+								<th>Funktionsweise</th>
+								<th>Cloud-Folge</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td>Import</td>
+								<td>Daten werden ins Modell kopiert (In-Memory)</td>
+								<td>Schnell; Aktualisierung nach Zeitplan belastet die Plattform nur dann</td>
+							</tr>
+							<tr>
+								<td>DirectQuery</td>
+								<td>Jede Interaktion fragt die Quelle live ab</td>
+								<td>Aktuell; Compute läuft bei jedem Klick und verursacht Kosten</td>
+							</tr>
+							<tr>
+								<td>Direct Lake (Fabric)</td>
+								<td>Liest Delta-Tabellen aus OneLake direkt</td>
+								<td>Schnell ohne Kopie, nur in Fabric</td>
+							</tr>
+						</tbody>
+					</table>
+					<p>Azure Analysis Services bleibt bestehen, Microsoft investiert aber vor allem in Power BI/Fabric-Semantikmodelle. Weitere Beispiele: Looker (LookML, GCP) und Databricks AI/BI.</p>
 				</section>
+				<section>
+					<h1>Referenzarchitektur Azure mit Databricks</h1>
+					<pre><code class="language-plaintext">Quellen          Ingestion             Lakehouse (ADLS Gen2, Delta)        Serving              BI
+ERP (lokal)  --&gt; Data Factory      --&gt; Bronze -&gt; Silver -&gt; Gold        --&gt; Databricks SQL   --&gt; Power BI
+SaaS, APIs       (Self-hosted IR)      Transformation: dbt, Spark          Warehouse
+Streams      --&gt; Event Hubs            oder Lakeflow
+
+Governance: Unity Catalog / Purview   Sicherheit: Entra ID   Kosten: Budgets, Tags, Auto-Stop
+Infrastruktur: Terraform</code></pre>
+					<p>Dieselbe Struktur lässt sich auf AWS (S3, Glue, Redshift) und GCP (Cloud Storage, Dataflow, BigQuery) übertragen.</p>
+				</section>
+			</section>
+
+			<!-- Betrieb -->
+			<section>
+				<section style="font-size: 22px">
+					<h1>Kosten steuern (FinOps)</h1>
+					<table>
+						<thead>
+							<tr>
+								<th>Kostentreiber</th>
+								<th>Gegenmaßnahme</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td>Compute läuft ohne Nutzung</td>
+								<td>Auto-Stop und Auto-Suspend, Serverless</td>
+							</tr>
+							<tr>
+								<td>Überdimensioniertes Compute</td>
+								<td>Rightsizing, Last überwachen, kleinere Größen testen</td>
+							</tr>
+							<tr>
+								<td>Viel gescannte Daten</td>
+								<td>Partitionierung, Clustering, nur benötigte Spalten abfragen</td>
+							</tr>
+							<tr>
+								<td>Dauerhafte Grundlast</td>
+								<td>Reservierungen und Commitments</td>
+							</tr>
+							<tr>
+								<td>Keine Zuordnung der Kosten</td>
+								<td>Tags, Budgets, Alarme, Showback pro Team</td>
+							</tr>
+						</tbody>
+					</table>
+					<p>FinOps verbindet Technik, Fachbereich und Finanzen, um Cloud-Kosten laufend zu steuern (FinOps Foundation).</p>
+				</section>
+				<section style="font-size: 22px">
+					<h1>Sicherheit und Governance</h1>
+					<table>
+						<thead>
+							<tr>
+								<th>Thema</th>
+								<th>Umsetzung</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td>Identitäten und Rechte</td>
+								<td>Microsoft Entra ID (ehemals Azure AD), rollenbasierter Zugriff, Least Privilege</td>
+							</tr>
+							<tr>
+								<td>Netzwerk</td>
+								<td>Private Endpoints, virtuelle Netzwerke, keine öffentlichen Endpunkte</td>
+							</tr>
+							<tr>
+								<td>Verschlüsselung</td>
+								<td>Bei Speicherung und Übertragung, Customer-managed Keys (z. B. Key Vault)</td>
+							</tr>
+							<tr>
+								<td>Feingranulare Zugriffe</td>
+								<td>Zeilen- und Spaltenfilter, Maskierung (Unity Catalog, Power BI RLS)</td>
+							</tr>
+							<tr>
+								<td>Katalog und Audit</td>
+								<td>Lineage, Audit-Logs (Unity Catalog, Microsoft Purview)</td>
+							</tr>
+						</tbody>
+					</table>
+				</section>
+				<section>
+					<h1>Migration ins Cloud-DWH</h1>
+					<ul>
+						<li>Rehost (Lift-and-Shift): SQL Server unverändert auf eine VM oder Managed Instance; schnell, nutzt Cloud-Vorteile kaum</li>
+						<li>Replatform: Wechsel auf einen PaaS-Dienst, z. B. Azure SQL Database oder Synapse</li>
+						<li>Refactor: Neuentwurf als Lakehouse mit offenen Formaten und ELT</li>
+						<li>Ablauf: Pilot (Proof of Concept), Datenmigration (Erstladung und laufende Änderungen), Parallelbetrieb mit Abgleich der Kennzahlen, Umschaltung</li>
+						<li>Stolpersteine: SQL-Dialekte und Stored Procedures, Datenübertragungskosten, fehlende Skills, unklare Zuständigkeiten</li>
+					</ul>
+				</section>
+			</section>
+
+			<!-- Trends und Abschluss -->
+			<section>
+				<h1>KI in Cloud-BI-Plattformen</h1>
+				<ul>
+					<li>Fragen in natürlicher Sprache an die Daten: Databricks Genie, Power BI Copilot, Gemini in Looker, Snowflake Cortex</li>
+					<li>KI-Funktionen direkt in SQL und Pipelines (z. B. Klassifikation oder Zusammenfassung von Texten)</li>
+					<li>Unterstützung beim Entwickeln: Code-Vorschläge, Dokumentation von Tabellen und Spalten</li>
+					<li>Risiken: falsche Antworten ohne saubere Semantik und Metadaten, Datenschutz und Region der Modelle, Kosten pro Aufruf</li>
+					<li>Voraussetzung: gute Datenqualität und ein gepflegter Katalog</li>
+				</ul>
+			</section>
+			<section>
+				<h1>Fazit</h1>
+				<ul>
+					<li>Die Cloud verändert BI-Architekturen: Entkopplung, Elastizität, Verbrauchsabrechnung</li>
+					<li>Die Plattformwahl folgt Workload, Skills und Ökosystem; Warehouse und Lakehouse wachsen zusammen</li>
+					<li>Kosten, Datenschutz und Lock-in sind Entwurfsfaktoren und keine Nachgedanken</li>
+					<li>Offene Formate, IaC und Automatisierung sichern Portabilität und Reproduzierbarkeit</li>
+					<li>Entschieden wird je Workload; Hybrid ist eine legitime Lösung</li>
+				</ul>
+			</section>
+			<section>
+				<h1>Literatur und Quellen</h1>
+				<ul style="font-size: 26px">
+					<li>NIST (2011). The NIST Definition of Cloud Computing. SP 800-145</li>
+					<li>Reis, J., Housley, M. (2022). Fundamentals of Data Engineering. O'Reilly</li>
+					<li>Armbrust, M. et al. (2021). Lakehouse: A New Generation of Open Platforms that Unify Data Warehousing and Advanced Analytics. CIDR</li>
+					<li>Altaiar, H. et al. (2019). Cloud analytics with Microsoft Azure. Packt Publishing</li>
+					<li>How, M. (2020). The Modern Data Warehouse in Azure. Apress</li>
+					<li>Coté, C., Gutzait, M. K., Ciaburro, G. (2018). Hands-On Data Warehousing with Azure Data Factory. Packt Publishing</li>
+					<li>Synergy Research Group (2026). Cloud Market Q3 2026, https://www.srgresearch.com</li>
+					<li>Dokumentation: Microsoft Learn (Fabric, Synapse, Power BI), Databricks Docs, FinOps Foundation. Stand: Dezember 2026</li>
+				</ul>
 			</section>
 		</div>
 	</div>
